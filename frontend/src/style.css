@@ -74,7 +74,7 @@ a:focus-visible {
   color: #c9ee9a;
   font-size: 23px;
 }
-.brand-os {
+.brand-cms {
   font-weight: 450;
   color: #718174;
 }
@@ -407,14 +407,6 @@ textarea {
   font-size: 11px;
   color: #96a08c;
   font-weight: 400;
-}
-.mail-note {
-  margin: 22px 0 0;
-  color: #8a9582;
-  font-size: 12px;
-  line-height: 1.6;
-  border-top: 1px solid #edf0e9;
-  padding-top: 18px;
 }
 .collection-panel {
   padding: 24px 0 0 7px;

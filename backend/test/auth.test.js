@@ -6,11 +6,7 @@ import { createServer } from "node:net";
 import {
   mkdtemp,
   writeFile,
-  readdir,
-  readFile,
   rm,
-  rename,
-  unlink,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,11 +17,10 @@ import bcrypt from "bcrypt";
 
 const backendPath = fileURLToPath(new URL("../", import.meta.url));
 
-test("Mandatory II: database, sessions, authorization and email", async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), "portfolioos-test-"));
+test("Mandatory II: database, sessions, authorization", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "folio-cms-test-"));
   const envFile = join(directory, ".env");
   const databasePath = join(directory, "users.sqlite");
-  const mailDirectory = join(directory, "mail");
   const email = "admin@example.com";
   const password = "Only-for-automated-tests-42";
   let server;
@@ -46,7 +41,6 @@ test("Mandatory II: database, sessions, authorization and email", async (t) => {
     NODE_ENV: "test",
     DOTENV_CONFIG_PATH: envFile,
     DATABASE_PATH: databasePath,
-    MAIL_DIRECTORY: mailDirectory,
     SESSION_SECRET: "test-only-session-secret-with-more-than-32-characters",
     ADMIN_EMAIL: email,
     ADMIN_PASSWORD: password,
@@ -144,9 +138,6 @@ test("Mandatory II: database, sessions, authorization and email", async (t) => {
         ["POST", "/api/projects"],
         ["PATCH", "/api/projects/1"],
         ["DELETE", "/api/projects/1"],
-        ["GET", "/api/analytics/summary"],
-        ["GET", "/api/analytics/countries"],
-        ["GET", "/api/analytics/projects"],
       ]) {
         assert.equal((await request(path, { method })).status, 401, path);
       }
@@ -211,7 +202,7 @@ test("Mandatory II: database, sessions, authorization and email", async (t) => {
       }
     });
 
-    await t.test("project creation generates a local email", async () => {
+    await t.test("project creation", async () => {
       const result = await request("/api/projects", {
         method: "POST",
         cookie,
@@ -220,36 +211,12 @@ test("Mandatory II: database, sessions, authorization and email", async (t) => {
       assert.equal(result.status, 201);
       assert.equal(result.body.id, 2);
       assert.equal(result.body.title, "Mandatory project");
-      assert.equal(result.body.emailGenerated, true);
-      const files = await readdir(mailDirectory);
-      assert.equal(files.length, 1);
-      const mail = await readFile(join(mailDirectory, files[0]), "utf8");
-      assert.match(mail, /admin@example.com/);
-      assert.match(mail, /Mandatory project/);
       assert.equal((await request("/api/projects/2")).body.title, "Mandatory project");
       assert.equal(
         (await request("/api/projects", { method: "POST", cookie, body: { title: 123 } }))
           .status,
         400,
       );
-    });
-
-    await t.test("an email failure does not undo or duplicate the project", async () => {
-      await rename(mailDirectory, mailDirectory + "-saved");
-      await writeFile(mailDirectory, "not a directory");
-      try {
-        const result = await request("/api/projects", {
-          method: "POST",
-          cookie,
-          body: { title: "Still created" },
-        });
-        assert.equal(result.status, 201);
-        assert.equal(result.body.emailGenerated, false);
-        assert.equal((await request("/api/projects")).body.length, 3);
-      } finally {
-        await unlink(mailDirectory);
-        await rename(mailDirectory + "-saved", mailDirectory);
-      }
     });
 
     await t.test("login rotates the session and logout invalidates it", async () => {

@@ -1,14 +1,10 @@
 import "dotenv/config";
 import express from "express";
 import session from "express-session";
-import swaggerUi from "swagger-ui-express";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import projectsRouter from "./routes/projects.js";
-import visitsRouter from "./routes/visits.js";
-import analyticsRouter from "./routes/analytics.js";
 import authRouter from "./routes/auth.js";
-import requireAdmin from "./middleware/requireAdmin.js";
 
 const app = express();
 const PORT = Number(process.env.PORT ?? 5054);
@@ -19,15 +15,12 @@ if (!sessionSecret || sessionSecret.length < 32) {
 }
 
 const frontendPath = fileURLToPath(new URL("../frontend/dist/", import.meta.url));
-const openapi = JSON.parse(
-  readFileSync(new URL("./docs/openapi.json", import.meta.url), "utf8"),
-);
 
 app.use(express.json());
 
 app.use(
   session({
-    name: "portfolioos.sid",
+    name: "folio-cms.sid",
     secret: sessionSecret,
     resave: false,
     saveUninitialized: false,
@@ -63,15 +56,7 @@ app.use((req, res, next) => {
 
 // Endpoints
 app.use("/api/projects", projectsRouter);
-app.use("/api/visits", visitsRouter);
-app.use("/api/analytics", requireAdmin, analyticsRouter);
 app.use("/api/auth", authRouter);
-
-app.get("/openapi.json", (req, res) => {
-  res.json(openapi);
-});
-
-app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(openapi));
 
 if (existsSync(frontendPath)) {
   app.use(express.static(frontendPath));

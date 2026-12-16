@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const databasePath =
   process.env.DATABASE_PATH ??
-  fileURLToPath(new URL("./data/portfolioos.sqlite", import.meta.url));
+  fileURLToPath(new URL("./data/folio-cms.sqlite", import.meta.url));
 
 mkdirSync(dirname(databasePath), { recursive: true });
 

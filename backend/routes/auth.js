@@ -59,7 +59,7 @@ router.post("/logout", requireAdmin, (req, res, next) => {
   req.session.destroy((error) => {
     if (error) return next(error);
 
-    res.clearCookie("portfolioos.sid", {
+    res.clearCookie("folio-cms.sid", {
       httpOnly: true,
       sameSite: "lax",
       secure: process.env.NODE_ENV === "production",

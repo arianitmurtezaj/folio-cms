@@ -16,7 +16,7 @@ if (!existsSync(envPath)) {
     [
       "PORT=5054",
       `SESSION_SECRET=${secret}`,
-      "ADMIN_EMAIL=admin@portfolioos.local",
+      "ADMIN_EMAIL=admin@foliocms.local",
       `ADMIN_PASSWORD=${password}`,
       "",
     ].join("\n"),

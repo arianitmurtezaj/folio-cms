@@ -43,7 +43,7 @@
 
 <section class="login-section">
   <div class="login-context">
-    <p class="eyebrow">PORTFOLIOOS / ADMINISTRATION</p>
+    <p class="eyebrow">FOLIOCMS / ADMINISTRATION</p>
     <h1>Administrator-<br /><span class="accent-text">login</span></h1>
     <p class="intro">Log ind for at administrere projekter.</p>
   </div>

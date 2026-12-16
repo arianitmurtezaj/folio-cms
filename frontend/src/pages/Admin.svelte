@@ -65,11 +65,7 @@
       title = "";
       description = "";
 
-      if (result.emailGenerated) {
-        showToast("Projekt oprettet. Testmail genereret.");
-      } else {
-        showToast("Projektet er oprettet, men testmailen kunne ikke genereres.", "error");
-      }
+      showToast("Projekt oprettet.");
     } catch (error) {
       errorMessage = error.message;
       showToast("Projektet kunne ikke oprettes.", "error");
@@ -156,9 +152,6 @@
             {loading ? "Opretter …" : "Opret projekt"}
           </button>
         </form>
-        <p class="mail-note">
-          Ved oprettelse genereres en testmail. Den sendes ikke til en indbakke.
-        </p>
       </div>
 
       <aside class="collection-panel" aria-label="Projektoversigt">

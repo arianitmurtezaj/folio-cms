@@ -35,9 +35,9 @@
 <Router>
   <div class="app-shell">
     <header class="site-header">
-      <Link to="/" class="brand" aria-label="PortfolioOS — forside">
-        <span class="brand-mark" aria-hidden="true">P</span>
-        <span>Portfolio<span class="brand-os">OS</span></span>
+      <Link to="/" class="brand" aria-label="FolioCMS — forside">
+        <span class="brand-mark" aria-hidden="true">F</span>
+        <span>Folio<span class="brand-cms">CMS</span></span>
       </Link>
       <nav aria-label="Hovednavigation">
         <Link to="/" class="nav-link">Projekter</Link>
@@ -60,7 +60,7 @@
     </main>
 
     <footer class="site-footer">
-      <span>PortfolioOS</span>
+      <span>FolioCMS</span>
       <span>Personligt portfolio</span>
     </footer>
   </div>
