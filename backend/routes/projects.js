@@ -1,17 +1,13 @@
 import { Router } from "express";
 import requireAdmin from "../middleware/requireAdmin.js";
+import database from "../database.js";
 
 const router = Router();
 
-const projects = [
-  {
-    id: 1,
-    title: "FolioCMS",
-    description: "My personal portfolio management system",
-  },
-];
-
 router.get("/", (req, res) => {
+  const projects = database.prepare(
+    "SELECT * FROM projects WHERE published = 1 ORDER BY sort_order, id"
+  ).all();
   res.json(projects);
 });
 
@@ -22,7 +18,9 @@ router.get("/:id", (req, res) => {
     return res.status(400).json({ error: "ID must be a positive number" });
   }
 
-  const project = projects.find((project) => project.id === id);
+  const project = database.prepare(
+    "SELECT * FROM projects WHERE id = ? AND published = 1"
+  ).get(id);
 
   if (!project) {
     return res.status(404).json({ error: "Project not found" });
@@ -42,15 +40,13 @@ router.post("/", requireAdmin, (req, res) => {
     return res.status(400).json({ error: "Description must be text" });
   }
 
-  const newProject = {
-    id: Math.max(0, ...projects.map((project) => project.id)) + 1,
-    title: title.trim(),
-    description: description ?? "",
-  };
+  const result = database.prepare(`
+    INSERT INTO projects (title, description, published, sort_order)
+    VALUES (?, ?, ?, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM projects))
+  `).run(title.trim(), description ?? "", req.body.published === true ? 1 : 0);
 
-  projects.push(newProject);
-
-  res.status(201).json(newProject);
+  const project = database.prepare("SELECT * FROM projects WHERE id = ?").get(result.lastInsertRowid);
+  res.status(201).json(project);
 });
 
 // Projektændringer er beskyttet; PATCH og DELETE er endnu placeholders.

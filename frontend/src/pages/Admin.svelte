@@ -14,6 +14,7 @@
   let title = "";
   let description = "";
   let projects = [];
+  let published = false;
 
   onMount(async () => {
     try {
@@ -29,7 +30,7 @@
       user = await response.json();
       onUserChange(user);
 
-      const projectsResponse = await fetch("/api/projects");
+      const projectsResponse = await fetch("/api/admin/projects");
       if (!projectsResponse.ok) throw new Error("Projekterne kunne ikke hentes.");
       projects = await projectsResponse.json();
     } catch (error) {
@@ -47,7 +48,7 @@
       const response = await fetch("/api/projects", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, description }),
+        body: JSON.stringify({ title, description, published }),
       });
 
       if (response.status === 401 || response.status === 403) {
@@ -62,6 +63,7 @@
         throw new Error("Projektet kunne ikke oprettes. Kontrollér felterne.");
 
       projects = [...projects, result];
+      published = false;
       title = "";
       description = "";
 
@@ -147,6 +149,7 @@
             placeholder="Kort beskrivelse af projektet"
             rows="4"
             disabled={loading}></textarea>
+          <label>Publiceret <input type="checkbox" bind:checked={published} /></label>
           {#if errorMessage}<p class="form-error" role="alert">{errorMessage}</p>{/if}
           <button class="button primary" type="submit" disabled={loading}>
             {loading ? "Opretter …" : "Opret projekt"}
@@ -167,15 +170,12 @@
             <article class="compact-project">
               <span class="compact-icon" aria-hidden="true">&lt;/&gt;</span>
               <div>
-                <h3>{project.title}</h3>
+                <h3>{project.title} {project.published ? "" : "(Kladde)"}</h3>
                 <p>{project.description || "Ingen beskrivelse"}</p>
               </div>
             </article>
           {/each}
         </div>
-        <p class="storage-note">
-          Projekterne er midlertidige og nulstilles ved servergenstart.
-        </p>
       </aside>
     </div>
   </section>

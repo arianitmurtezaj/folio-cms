@@ -447,11 +447,9 @@ textarea {
   color: #8a9482;
   line-height: 1.6;
 }
-.storage-note {
-  font-size: 12px;
-  color: #8a9582;
-  margin-top: 20px;
-  line-height: 1.6;
+input[type="checkbox"] {
+  width: auto;
+  margin: 0;
 }
 .site-footer {
   display: flex;

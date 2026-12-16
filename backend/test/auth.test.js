@@ -17,7 +17,7 @@ import bcrypt from "bcrypt";
 
 const backendPath = fileURLToPath(new URL("../", import.meta.url));
 
-test("Mandatory II: database, sessions, authorization", async (t) => {
+test("FolioCMS: projects, sessions and authorization", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "folio-cms-test-"));
   const envFile = join(directory, ".env");
   const databasePath = join(directory, "users.sqlite");
@@ -134,6 +134,7 @@ test("Mandatory II: database, sessions, authorization", async (t) => {
       assert.equal((await request("/api/projects")).status, 200);
       for (const [method, path] of [
         ["GET", "/api/auth/me"],
+        ["GET", "/api/admin/projects"],
         ["POST", "/api/auth/logout"],
         ["POST", "/api/projects"],
         ["PATCH", "/api/projects/1"],
@@ -206,12 +207,12 @@ test("Mandatory II: database, sessions, authorization", async (t) => {
       const result = await request("/api/projects", {
         method: "POST",
         cookie,
-        body: { title: "  Mandatory project  ", description: "Test description" },
+        body: { title: "  Test project  ", description: "Test description", published: true },
       });
       assert.equal(result.status, 201);
-      assert.equal(result.body.id, 2);
-      assert.equal(result.body.title, "Mandatory project");
-      assert.equal((await request("/api/projects/2")).body.title, "Mandatory project");
+      assert.equal(result.body.id, 1);
+      assert.equal(result.body.title, "Test project");
+      assert.equal((await request("/api/projects/1")).body.title, "Test project");
       assert.equal(
         (await request("/api/projects", { method: "POST", cookie, body: { title: 123 } }))
           .status,
@@ -295,7 +296,10 @@ test("Mandatory II: database, sessions, authorization", async (t) => {
           .status,
         200,
       );
-      assert.equal((await request("/api/projects")).body.length, 1);
+      const projects = (await request("/api/projects")).body;
+      assert.equal(projects.length, 1);
+      assert.equal(projects[0].title, "Test project");
+      assert.equal(projects[0].description, "Test description");
     });
   } finally {
     await stopServer();
