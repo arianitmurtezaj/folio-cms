@@ -99,5 +99,8 @@ app.use((error, req, res, next) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
+  const port = server.address().port;
+  console.log(`Server running on http://localhost:${port}`);
+  // Når en anden Node-proces har startet serveren, får den portnummeret.
+  if (process.send) process.send(port);
 });

@@ -5,34 +5,55 @@
   export let busy;
   export let errorMessage;
 
-  let title = project.title ?? "";
-  let description = project.description ?? "";
-  let language = project.language ?? "";
-  let repository_url = project.repository_url ?? "";
-  let image_url = project.image_url ?? "";
-  let demo_url = project.demo_url ?? "";
+  let title = project.title || "";
+  let description = project.description || "";
+  let language = project.language || "";
+  let repository_url = project.repository_url || "";
+  let image_url = project.image_url || "";
+  let demo_url = project.demo_url || "";
   let published = Boolean(project.published);
 
   let importing = false;
   let message = "";
 
+  function githubPath(link) {
+    if (!URL.canParse(link)) return "";
+
+    const url = new URL(link);
+    if (url.origin !== "https://github.com" || url.username || url.password) return "";
+
+    // "/navn/projekt" deles i ["", "navn", "projekt"].
+    const parts = url.pathname.split("/");
+    if (parts[parts.length - 1] === "") parts.pop();
+    if (parts.length !== 3 || !parts[1] || !parts[2]) return "";
+
+    const owner = parts[1];
+    let repo = parts[2];
+    if (repo.endsWith(".git")) repo = repo.slice(0, -4);
+    if (!repo || repo === "." || repo === "..") return "";
+
+    return "/api/github/" + owner + "/" + repo;
+  }
+
   async function importProject() {
-    const match = repository_url.trim().match(/^https:\/\/github\.com\/([\w-]+)\/([\w.-]+)\/?$/i);
-    if (!match) {
+    const path = githubPath(repository_url);
+    if (!path) {
       message = "Brug et link som https://github.com/navn/projekt";
       return;
     }
+
     importing = true;
     try {
-      const owner = match[1];
-      const repo = match[2].replace(/\.git$/, "");
-      const response = await fetch("/api/github/" + owner + "/" + repo);
+      const response = await fetch(path);
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
-      title ||= data.title;
-      description ||= data.description;
-      language ||= data.language;
-      demo_url ||= data.demo_url;
+
+      // Behold det, der allerede er skrevet i formularen.
+      if (!title) title = data.title;
+      if (!description) description = data.description;
+      if (!language) language = data.language;
+      if (!demo_url) demo_url = data.demo_url;
+
       message = "Tomme felter er udfyldt, hvor det var muligt. Tjek dem før du gemmer.";
     } catch (error) {
       message = error.message + " Du kan stadig udfylde felterne manuelt.";
@@ -42,7 +63,15 @@
   }
 
   function submit() {
-    onSave({ title, description, language, repository_url, image_url, demo_url, published });
+    onSave({
+      title,
+      description,
+      language,
+      repository_url,
+      image_url,
+      demo_url,
+      published,
+    });
   }
 </script>
 
@@ -51,12 +80,25 @@
   <p class="panel-description">Kun titlen er påkrævet. Brug HTTPS til links.</p>
   <form on:submit|preventDefault={submit}>
     <label for="repository">Repository-link</label>
-    <input id="repository" type="url" disabled={importing} bind:value={repository_url} placeholder="https://github.com/…" />
+    <input
+      id="repository"
+      type="url"
+      disabled={importing}
+      bind:value={repository_url}
+      placeholder="https://github.com/…"
+    />
     {#if !project.id}
-      <button class="button secondary" type="button" disabled={busy || importing} on:click={importProject}>
+      <button
+        class="button secondary"
+        type="button"
+        disabled={busy || importing}
+        on:click={importProject}
+      >
         {importing ? "Henter …" : "Importér fra GitHub"}
       </button>
-      <p class="panel-description" role="status">{message || "Valgfrit. Indsæt et offentligt GitHub-link for at hente oplysninger."}</p>
+      <p class="panel-description" role="status">
+        {message || "Valgfrit. Indsæt et offentligt GitHub-link for at hente oplysninger."}
+      </p>
     {/if}
     <label for="title">Projekttitel</label>
     <input id="title" required bind:value={title} />

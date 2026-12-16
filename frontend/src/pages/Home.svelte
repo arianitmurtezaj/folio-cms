@@ -1,5 +1,6 @@
 <script>
   import { onMount } from "svelte";
+  import { Link } from "svelte-routing";
   import { watchProjects } from "../socket.js";
 
   import ProjectCard from "../components/ProjectCard.svelte";
@@ -47,7 +48,10 @@
   {:else}
     <div class="project-grid">
       {#each projects as project (project.id)}
-        <ProjectCard {project} />
+        <article class="project-card">
+          <ProjectCard {project} />
+          <Link class="details-link" to={"/projects/" + project.id}>Se projekt →</Link>
+        </article>
       {/each}
     </div>
   {/if}

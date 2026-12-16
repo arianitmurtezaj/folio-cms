@@ -9,33 +9,41 @@
   export let onUserChange;
 
   let user = null;
+  let projects = [];
+  let editing = null;
+  let originalOrder = null;
+  let draggedIndex = null;
+
   let checking = true;
   let loading = false;
-  let loggingOut = false;
   let pageError = "";
   let errorMessage = "";
-  let editing = null;
-  let projects = [];
-  let originalOrder = null;
-  let dragging = null;
+
+  // Alle kald fra administrationen kræver en gyldig session.
+  async function adminRequest(path, method = "GET", data) {
+    const response = await fetch(path, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+
+    if (response.status === 401 || response.status === 403) {
+      onUserChange(null);
+      navigate("/login", { replace: true });
+      throw new Error("Log ind igen.");
+    }
+
+    if (response.status === 204) return;
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error);
+    return result;
+  }
 
   onMount(async () => {
     try {
-      const response = await fetch("/api/auth/me");
-
-      if (response.status === 401 || response.status === 403) {
-        onUserChange(null);
-        navigate("/login", { replace: true });
-        return;
-      }
-
-      if (!response.ok) throw new Error("Administrationen kunne ikke indlæses.");
-      user = await response.json();
+      user = await adminRequest("/api/auth/me");
       onUserChange(user);
-
-      const projectsResponse = await fetch("/api/admin/projects");
-      if (!projectsResponse.ok) throw new Error("Projekterne kunne ikke hentes.");
-      projects = await projectsResponse.json();
+      projects = await adminRequest("/api/admin/projects");
     } catch (error) {
       pageError = error.message;
     } finally {
@@ -43,33 +51,24 @@
     }
   });
 
-  async function changeProject(method, id, fields) {
+  function setEditing(project) {
+    errorMessage = "";
+    editing = project;
+  }
+
+  async function saveProject(fields) {
     loading = true;
     errorMessage = "";
     try {
-      const path = id ? "/api/projects/" + id : "/api/projects";
-      const response = await fetch(path, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(fields),
-      });
-      if (response.status === 401 || response.status === 403) {
-        onUserChange(null);
-        showToast("Log ind igen.", "error");
-        navigate("/login", { replace: true });
-        return;
-      }
-      if (!response.ok) throw new Error((await response.json()).error);
-      if (method === "DELETE") {
-        projects = projects.filter(project => project.id !== id);
-        showToast("Projekt slettet.");
+      if (editing.id) {
+        const updated = await adminRequest("/api/projects/" + editing.id, "PATCH", fields);
+        projects = projects.map(project => project.id === updated.id ? updated : project);
       } else {
-        const saved = await response.json();
-        if (id) projects = projects.map(project => project.id === id ? saved : project);
-        else projects = [...projects, saved];
-        editing = null;
-        showToast(saved.published ? "Projekt publiceret." : "Kladde gemt.");
+        const created = await adminRequest("/api/projects", "POST", fields);
+        projects = [...projects, created];
       }
+      editing = null;
+      showToast(fields.published ? "Projekt publiceret." : "Kladde gemt.");
     } catch (error) {
       errorMessage = error.message;
     } finally {
@@ -77,22 +76,39 @@
     }
   }
 
-  function saveProject(fields) {
-    return changeProject(editing.id ? "PATCH" : "POST", editing.id, fields);
-  }
+  async function deleteProject(project) {
+    if (!confirm("Slet " + project.title + "? Det kan ikke fortrydes.")) return;
 
-  function deleteProject(project) {
-    if (confirm("Slet " + project.title + "? Det kan ikke fortrydes.")) {
-      changeProject("DELETE", project.id);
+    loading = true;
+    errorMessage = "";
+    try {
+      await adminRequest("/api/projects/" + project.id, "DELETE");
+      projects = projects.filter(item => item.id !== project.id);
+      showToast("Projekt slettet.");
+    } catch (error) {
+      errorMessage = error.message;
+    } finally {
+      loading = false;
     }
   }
 
+  // Pilene og træk og slip bruger samme funktion.
   function moveProject(from, to) {
-    if (loading || from === null || from === to || to < 0 || to >= projects.length) return;
-    if (!originalOrder) originalOrder = [...projects];
-    const [project] = projects.splice(from, 1);
-    projects.splice(to, 0, project);
-    projects = [...projects];
+    if (loading || from === null || from === to) return;
+    if (to < 0 || to >= projects.length) return;
+
+    // Behold den oprindelige liste til Fortryd. Flyt kun i en kopi.
+    if (!originalOrder) originalOrder = projects;
+    const newOrder = [...projects];
+    const project = newOrder[from];
+    newOrder.splice(from, 1);
+    newOrder.splice(to, 0, project);
+    projects = newOrder;
+  }
+
+  function dropProject(index) {
+    moveProject(draggedIndex, index);
+    draggedIndex = null;
   }
 
   function cancelOrder() {
@@ -105,12 +121,8 @@
     loading = true;
     errorMessage = "";
     try {
-      const response = await fetch("/api/admin/projects/order", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ids: projects.map(project => project.id) }),
-      });
-      if (!response.ok) throw new Error("Rækkefølgen kunne ikke gemmes. Genindlæs siden.");
+      const ids = projects.map(project => project.id);
+      await adminRequest("/api/admin/projects/order", "PATCH", { ids });
       originalOrder = null;
       showToast("Rækkefølge gemt.");
     } catch (error) {
@@ -121,19 +133,16 @@
   }
 
   async function logout() {
-    loggingOut = true;
-
+    loading = true;
     try {
-      const response = await fetch("/api/auth/logout", { method: "POST" });
-      if (!response.ok && response.status !== 401) throw new Error("Logout mislykkedes.");
-
+      await adminRequest("/api/auth/logout", "POST");
       onUserChange(null);
       showToast("Du er logget ud.");
       navigate("/login", { replace: true });
     } catch (error) {
-      showToast("Du kunne ikke logges ud. Prøv igen.", "error");
+      showToast(error.message, "error");
     } finally {
-      loggingOut = false;
+      loading = false;
     }
   }
 </script>
@@ -154,8 +163,8 @@
         <h1>Administration</h1>
         <p class="intro">Opret projekter og se projektoversigten.</p>
       </div>
-      <button class="button secondary" on:click={logout} disabled={loggingOut}>
-        {loggingOut ? "Logger ud …" : "Log ud"}
+      <button class="button secondary" on:click={logout} disabled={loading}>
+        Log ud
       </button>
     </div>
 
@@ -170,7 +179,7 @@
 
     {#if editing}
       <ProjectForm project={editing} onSave={saveProject} busy={loading} {errorMessage}
-        onCancel={() => { editing = null; errorMessage = ""; }} />
+        onCancel={() => setEditing(null)} />
     {:else}
       {#if errorMessage}<p class="form-error" role="alert">{errorMessage}</p>{/if}
       <div class="section-heading">
@@ -181,7 +190,7 @@
             <button class="button primary" disabled={loading} on:click={saveOrder}>Gem rækkefølge</button>
           </div>
         {:else}
-          <button class="button primary" disabled={loading} on:click={() => editing = {}}>+ Nyt projekt</button>
+          <button class="button primary" disabled={loading} on:click={() => setEditing({})}>+ Nyt projekt</button>
         {/if}
       </div>
       {#if projects.length > 1}
@@ -189,22 +198,44 @@
       {/if}
       <div class="project-grid" role="list">
         {#each projects as project, index (project.id)}
-          <div role="listitem" draggable={projects.length > 1 && !loading}
-            class:dragging={dragging === index}
-            on:dragstart={() => dragging = index}
+          <div
+            role="listitem"
+            draggable={projects.length > 1 && !loading}
+            class:dragging={draggedIndex === index}
+            on:dragstart={() => draggedIndex = index}
             on:dragover|preventDefault
-            on:drop|preventDefault={() => { moveProject(dragging, index); dragging = null; }}
-            on:dragend={() => dragging = null}>
-            <ProjectCard {project} admin>
+            on:drop|preventDefault={() => dropProject(index)}
+            on:dragend={() => draggedIndex = null}
+          >
+            <article class="project-card">
+              <ProjectCard {project} admin />
               <div class="actions">
-                <button class="button secondary" disabled={loading || !!originalOrder} on:click={() => editing = project}>Rediger</button>
-                <button class="button secondary danger" disabled={loading || !!originalOrder} on:click={() => deleteProject(project)}>Slet</button>
+                <button
+                  class="button secondary"
+                  disabled={loading || originalOrder !== null}
+                  on:click={() => setEditing(project)}
+                >Rediger</button>
+                <button
+                  class="button secondary danger"
+                  disabled={loading || originalOrder !== null}
+                  on:click={() => deleteProject(project)}
+                >Slet</button>
                 {#if projects.length > 1}
-                  <button class="arrow" aria-label="Flyt tidligere" disabled={loading || index === 0} on:click={() => moveProject(index, index - 1)}>↑</button>
-                  <button class="arrow" aria-label="Flyt senere" disabled={loading || index === projects.length - 1} on:click={() => moveProject(index, index + 1)}>↓</button>
+                  <button
+                    class="arrow"
+                    aria-label="Flyt tidligere"
+                    disabled={loading || index === 0}
+                    on:click={() => moveProject(index, index - 1)}
+                  >↑</button>
+                  <button
+                    class="arrow"
+                    aria-label="Flyt senere"
+                    disabled={loading || index === projects.length - 1}
+                    on:click={() => moveProject(index, index + 1)}
+                  >↓</button>
                 {/if}
               </div>
-            </ProjectCard>
+            </article>
           </div>
         {:else}
           <p>Opret dit første projekt med knappen ovenfor.</p>
