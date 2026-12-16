@@ -3,6 +3,8 @@ import { createServer } from "node:http";
 import { Server } from "socket.io";
 import express from "express";
 import session from "express-session";
+import sqliteSessionStore from "better-sqlite3-session-store";
+import database from "./database.js";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import projectsRouter from "./routes/projects.js";
@@ -26,8 +28,12 @@ const frontendPath = fileURLToPath(new URL("../frontend/dist/", import.meta.url)
 
 app.use(express.json());
 
+// Biblioteket opretter selv sessions-tabellen i vores SQLite-database.
+const SQLiteStore = sqliteSessionStore(session);
+
 app.use(
   session({
+    store: new SQLiteStore({ client: database }),
     name: "folio-cms.sid",
     secret: sessionSecret,
     resave: false,

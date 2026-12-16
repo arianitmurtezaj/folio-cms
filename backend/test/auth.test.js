@@ -49,10 +49,10 @@ before(() => {
   database = new Database(env.DATABASE_PATH);
 });
 
-// En frisk server giver hver test sine egne sessioner og sin egen loginbegrænsning.
+// Start serveren først, så både projects og sessions findes.
 beforeEach(async () => {
-  database.exec("DELETE FROM projects");
   await startServer();
+  database.exec("DELETE FROM projects; DELETE FROM sessions;");
 });
 
 afterEach(stopServer);
@@ -232,6 +232,7 @@ test("a new login replaces the old session and logout ends it", async () => {
 
   const logout = await request("POST", "/api/auth/logout", { cookie });
   assert.equal(logout.status, 204);
+  assert.equal(database.prepare("SELECT COUNT(*) AS count FROM sessions").get().count, 0);
   const me = await request("GET", "/api/auth/me", { cookie });
   const blocked = await request("POST", "/api/projects", { cookie, body: { title: "Blocked" } });
   assert.equal(me.status, 401);
@@ -251,12 +252,23 @@ test("a user without the admin role receives 403", async () => {
   }
 });
 
-test("the project and admin login survive a server restart", async () => {
+test("an expired session cannot access the dashboard API", async () => {
+  const cookie = await login();
+  // Simulér udløb i testdatabasen i stedet for at vente to timer.
+  database.exec("UPDATE sessions SET expire = datetime('now', '-1 minute')");
+  const result = await request("GET", "/api/admin/projects", { cookie });
+  assert.equal(result.status, 401);
+});
+
+test("the project and the same session survive a server restart", async () => {
   const cookie = await login();
   await createProject(cookie, { title: "Test", description: "Saved", published: true });
   await stopServer();
   await startServer();
-  await login();
+
+  const me = await request("GET", "/api/auth/me", { cookie });
+  assert.equal(me.status, 200);
+  assert.equal(me.body.email, credentials.email);
 
   const projects = await request("GET", "/api/projects");
   assert.equal(projects.body.length, 1);

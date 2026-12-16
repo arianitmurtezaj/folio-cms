@@ -18,7 +18,7 @@ Open the [portfolio](http://localhost:5054/) or [sign in as admin](http://localh
 
 On first setup, the app creates an admin account in SQLite. You’ll find `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `backend/.env`. Keep this file private.
 
-Projects are stored in SQLite. GitHub is only used during import.
+SQLite stores projects and login sessions. Restarting the server keeps active sessions intact. GitHub is only used during import.
 
 ## Tests
 
