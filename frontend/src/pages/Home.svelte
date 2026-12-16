@@ -28,8 +28,7 @@
 <section class="page-section">
   <div class="page-heading">
     <p class="eyebrow">PERSONLIGT PORTFOLIO</p>
-    <h1>Mine <span class="accent-text">projekter.</span></h1>
-    <p class="intro">Projekter inden for webudvikling.</p>
+    <h1 class="accent-text">Projekter</h1>
   </div>
 
   <div class="section-heading">
