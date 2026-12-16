@@ -2,6 +2,9 @@
   import { onMount } from "svelte";
   import { navigate } from "svelte-routing";
 
+  import ProjectForm from "../components/ProjectForm.svelte";
+  import ProjectCard from "../components/ProjectCard.svelte";
+
   export let showToast;
   export let onUserChange;
 
@@ -11,11 +14,8 @@
   let loggingOut = false;
   let pageError = "";
   let errorMessage = "";
-  let title = "";
-  let description = "";
+  let editing = null;
   let projects = [];
-  let published = false;
-
   onMount(async () => {
     try {
       const response = await fetch("/api/auth/me");
@@ -40,39 +40,47 @@
     }
   });
 
-  async function createProject() {
+  async function changeProject(method, id, fields) {
     loading = true;
     errorMessage = "";
-
     try {
-      const response = await fetch("/api/projects", {
-        method: "POST",
+      const path = id ? "/api/projects/" + id : "/api/projects";
+      const response = await fetch(path, {
+        method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, description, published }),
+        body: JSON.stringify(fields),
       });
-
       if (response.status === 401 || response.status === 403) {
         onUserChange(null);
-        showToast("Din adgang er udløbet. Log ind igen.", "error");
+        showToast("Log ind igen.", "error");
         navigate("/login", { replace: true });
         return;
       }
-
-      const result = await response.json();
-      if (!response.ok)
-        throw new Error("Projektet kunne ikke oprettes. Kontrollér felterne.");
-
-      projects = [...projects, result];
-      published = false;
-      title = "";
-      description = "";
-
-      showToast("Projekt oprettet.");
+      if (!response.ok) throw new Error((await response.json()).error);
+      if (method === "DELETE") {
+        projects = projects.filter(project => project.id !== id);
+        showToast("Projekt slettet.");
+      } else {
+        const saved = await response.json();
+        if (id) projects = projects.map(project => project.id === id ? saved : project);
+        else projects = [...projects, saved];
+        editing = null;
+        showToast(saved.published ? "Projekt publiceret." : "Kladde gemt.");
+      }
     } catch (error) {
       errorMessage = error.message;
-      showToast("Projektet kunne ikke oprettes.", "error");
     } finally {
       loading = false;
+    }
+  }
+
+  function saveProject(fields) {
+    return changeProject(editing.id ? "PATCH" : "POST", editing.id, fields);
+  }
+
+  function deleteProject(project) {
+    if (confirm("Slet " + project.title + "? Det kan ikke fortrydes.")) {
+      changeProject("DELETE", project.id);
     }
   }
 
@@ -124,59 +132,27 @@
       <span class="role-badge">Administrator</span>
     </div>
 
-    <div class="admin-grid">
-      <div class="panel create-panel">
-        <p class="eyebrow">PROJEKTER</p>
-        <h2>Nyt projekt</h2>
-        <p class="panel-description">Giv projektet et navn og en kort beskrivelse.</p>
-        <form on:submit|preventDefault={createProject}>
-          <label for="project-title">
-            Projekttitel <span class="required-label">Påkrævet</span>
-          </label>
-          <input
-            id="project-title"
-            bind:value={title}
-            placeholder="Projektnavn"
-            required
-            disabled={loading}
-          />
-          <label for="project-description">
-            Beskrivelse <span class="optional-label">Valgfri</span>
-          </label>
-          <textarea
-            id="project-description"
-            bind:value={description}
-            placeholder="Kort beskrivelse af projektet"
-            rows="4"
-            disabled={loading}></textarea>
-          <label>Publiceret <input type="checkbox" bind:checked={published} /></label>
-          {#if errorMessage}<p class="form-error" role="alert">{errorMessage}</p>{/if}
-          <button class="button primary" type="submit" disabled={loading}>
-            {loading ? "Opretter …" : "Opret projekt"}
-          </button>
-        </form>
+    {#if editing}
+      <ProjectForm project={editing} onSave={saveProject} busy={loading} {errorMessage}
+        onCancel={() => { editing = null; errorMessage = ""; }} />
+    {:else}
+      {#if errorMessage}<p class="form-error" role="alert">{errorMessage}</p>{/if}
+      <div class="section-heading">
+        <h2>Projekter ({projects.length})</h2>
+          <button class="button primary" disabled={loading} on:click={() => editing = {}}>+ Nyt projekt</button>
       </div>
-
-      <aside class="collection-panel" aria-label="Projektoversigt">
-        <div class="section-heading">
-          <h2>Projektoversigt</h2>
-          <span class="count-label">
-            {projects.length}
-            {projects.length === 1 ? "projekt" : "projekter"}
-          </span>
-        </div>
-        <div class="compact-projects">
-          {#each projects as project (project.id)}
-            <article class="compact-project">
-              <span class="compact-icon" aria-hidden="true">&lt;/&gt;</span>
-              <div>
-                <h3>{project.title} {project.published ? "" : "(Kladde)"}</h3>
-                <p>{project.description || "Ingen beskrivelse"}</p>
+      <div class="project-grid">
+        {#each projects as project (project.id)}
+            <ProjectCard {project} admin>
+              <div class="actions">
+                <button class="button secondary" disabled={loading} on:click={() => editing = project}>Rediger</button>
+                <button class="button secondary danger" disabled={loading} on:click={() => deleteProject(project)}>Slet</button>
               </div>
-            </article>
-          {/each}
-        </div>
-      </aside>
-    </div>
+            </ProjectCard>
+        {:else}
+          <p>Opret dit første projekt med knappen ovenfor.</p>
+        {/each}
+      </div>
+    {/if}
   </section>
 {/if}

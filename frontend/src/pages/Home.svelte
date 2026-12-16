@@ -1,21 +1,26 @@
 <script>
   import { onMount } from "svelte";
 
+  import ProjectCard from "../components/ProjectCard.svelte";
+
   let projects = [];
   let loading = true;
   let errorMessage = "";
 
-  onMount(async () => {
+  async function loadProjects() {
     try {
       const response = await fetch("/api/projects");
       if (!response.ok) throw new Error("Projekterne kunne ikke hentes.");
       projects = await response.json();
+      errorMessage = "";
     } catch (error) {
       errorMessage = error.message;
     } finally {
       loading = false;
     }
-  });
+  }
+
+  onMount(loadProjects);
 </script>
 
 <section class="page-section">
@@ -41,17 +46,7 @@
   {:else}
     <div class="project-grid">
       {#each projects as project (project.id)}
-        <article class="project-card">
-          <div class="project-card-top">
-            <span class="project-icon" aria-hidden="true">&lt;/&gt;</span><span
-              class="project-label"
-            >
-              PROJEKT
-            </span>
-          </div>
-          <h3>{project.title}</h3>
-          <p>{project.description || "Ingen beskrivelse."}</p>
-        </article>
+        <ProjectCard {project} />
       {/each}
     </div>
   {/if}

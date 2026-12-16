@@ -68,7 +68,7 @@ if (existsSync(frontendPath)) {
   app.use(express.static(frontendPath));
 
   // SPA-routes til Svelte.
-  app.get(["/", "/login", "/admin"], (req, res) => {
+  app.get(["/", "/login", "/admin", "/projects/:id"], (req, res) => {
     res.sendFile("index.html", { root: frontendPath });
   });
 }

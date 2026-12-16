@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { Router, Route, Link } from "svelte-routing";
   import Home from "./pages/Home.svelte";
+  import ProjectDetails from "./pages/ProjectDetails.svelte";
   import Login from "./pages/Login.svelte";
   import Admin from "./pages/Admin.svelte";
   import Notification from "./components/Notification.svelte";
@@ -50,6 +51,9 @@
     <main id="main-content">
       <Route path="/">
         <Home />
+      </Route>
+      <Route path="/projects/:id" let:params>
+        {#key params.id}<ProjectDetails id={params.id} />{/key}
       </Route>
       <Route path="/login">
         <Login {showToast} onUserChange={updateUser} />
