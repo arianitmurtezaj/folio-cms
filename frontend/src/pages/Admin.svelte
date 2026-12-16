@@ -16,6 +16,9 @@
   let errorMessage = "";
   let editing = null;
   let projects = [];
+  let originalOrder = null;
+  let dragging = null;
+
   onMount(async () => {
     try {
       const response = await fetch("/api/auth/me");
@@ -84,6 +87,39 @@
     }
   }
 
+  function moveProject(from, to) {
+    if (loading || from === null || from === to || to < 0 || to >= projects.length) return;
+    if (!originalOrder) originalOrder = [...projects];
+    const [project] = projects.splice(from, 1);
+    projects.splice(to, 0, project);
+    projects = [...projects];
+  }
+
+  function cancelOrder() {
+    projects = originalOrder;
+    originalOrder = null;
+    errorMessage = "";
+  }
+
+  async function saveOrder() {
+    loading = true;
+    errorMessage = "";
+    try {
+      const response = await fetch("/api/admin/projects/order", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: projects.map(project => project.id) }),
+      });
+      if (!response.ok) throw new Error("Rækkefølgen kunne ikke gemmes. Genindlæs siden.");
+      originalOrder = null;
+      showToast("Rækkefølge gemt.");
+    } catch (error) {
+      errorMessage = error.message;
+    } finally {
+      loading = false;
+    }
+  }
+
   async function logout() {
     loggingOut = true;
 
@@ -139,16 +175,37 @@
       {#if errorMessage}<p class="form-error" role="alert">{errorMessage}</p>{/if}
       <div class="section-heading">
         <h2>Projekter ({projects.length})</h2>
+        {#if originalOrder}
+          <div class="actions">
+            <button class="button secondary" disabled={loading} on:click={cancelOrder}>Fortryd</button>
+            <button class="button primary" disabled={loading} on:click={saveOrder}>Gem rækkefølge</button>
+          </div>
+        {:else}
           <button class="button primary" disabled={loading} on:click={() => editing = {}}>+ Nyt projekt</button>
+        {/if}
       </div>
-      <div class="project-grid">
-        {#each projects as project (project.id)}
+      {#if projects.length > 1}
+        <p class="panel-description">Træk kortene på plads, eller brug pilene. Gem rækkefølgen, når du er klar.</p>
+      {/if}
+      <div class="project-grid" role="list">
+        {#each projects as project, index (project.id)}
+          <div role="listitem" draggable={projects.length > 1 && !loading}
+            class:dragging={dragging === index}
+            on:dragstart={() => dragging = index}
+            on:dragover|preventDefault
+            on:drop|preventDefault={() => { moveProject(dragging, index); dragging = null; }}
+            on:dragend={() => dragging = null}>
             <ProjectCard {project} admin>
               <div class="actions">
-                <button class="button secondary" disabled={loading} on:click={() => editing = project}>Rediger</button>
-                <button class="button secondary danger" disabled={loading} on:click={() => deleteProject(project)}>Slet</button>
+                <button class="button secondary" disabled={loading || !!originalOrder} on:click={() => editing = project}>Rediger</button>
+                <button class="button secondary danger" disabled={loading || !!originalOrder} on:click={() => deleteProject(project)}>Slet</button>
+                {#if projects.length > 1}
+                  <button class="arrow" aria-label="Flyt tidligere" disabled={loading || index === 0} on:click={() => moveProject(index, index - 1)}>↑</button>
+                  <button class="arrow" aria-label="Flyt senere" disabled={loading || index === projects.length - 1} on:click={() => moveProject(index, index + 1)}>↓</button>
+                {/if}
               </div>
             </ProjectCard>
+          </div>
         {:else}
           <p>Opret dit første projekt med knappen ovenfor.</p>
         {/each}

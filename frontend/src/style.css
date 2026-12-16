@@ -584,3 +584,17 @@ input[type="checkbox"] {
   .site-header { flex-wrap: wrap; gap: 14px; }
   .section-heading, .admin-heading { flex-wrap: wrap; }
 }
+
+.project-grid [draggable="true"] { cursor: grab; }
+.project-grid .project-card { height: 100%; }
+.dragging { opacity: 0.5; }
+.arrow {
+  font-size: 20px;
+  min-width: 32px;
+  height: 40px;
+  background: #edf3e7;
+  color: #233c2c;
+  border: none;
+  border-radius: 8px;
+}
+button:disabled { opacity: 0.55; cursor: default; }

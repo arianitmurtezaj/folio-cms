@@ -7,7 +7,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import projectsRouter from "./routes/projects.js";
 import authRouter from "./routes/auth.js";
-import database from "./database.js";
+import adminRouter from "./routes/admin.js";
 import githubRouter from "./routes/github.js";
 import requireAdmin from "./middleware/requireAdmin.js";
 
@@ -63,10 +63,7 @@ app.use((req, res, next) => {
 });
 
 // Endpoints
-app.get("/api/admin/projects", requireAdmin, (req, res) => {
-  res.set("Cache-Control", "no-store");
-  res.json(database.prepare("SELECT * FROM projects ORDER BY sort_order, id").all());
-});
+app.use("/api/admin", requireAdmin, adminRouter);
 app.use("/api/github", githubRouter);
 app.use("/api/projects", projectsRouter);
 app.use("/api/auth", authRouter);

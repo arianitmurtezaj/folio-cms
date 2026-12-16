@@ -136,6 +136,7 @@ test("FolioCMS: projects, sessions and authorization", async (t) => {
         ["GET", "/api/auth/me"],
         ["GET", "/api/admin/projects"],
         ["GET", "/api/github/example/repo"],
+        ["PATCH", "/api/admin/projects/order"],
         ["POST", "/api/auth/logout"],
         ["POST", "/api/projects"],
         ["PATCH", "/api/projects/1"],
@@ -245,6 +246,21 @@ test("FolioCMS: projects, sessions and authorization", async (t) => {
       assert.equal((await request(path)).status, 404);
       assert.equal((await request(path, { method: "DELETE", cookie })).status, 204);
       assert.equal((await request(path, { method: "DELETE", cookie })).status, 404);
+    });
+
+    await t.test("ordering requires each project exactly once", async () => {
+      const extra = await request("/api/projects", {
+        method: "POST", cookie, body: { title: "First", published: true },
+      });
+      const id = extra.body.id;
+      const reorder = ids => request("/api/admin/projects/order", {
+        method: "PATCH", cookie, body: { ids },
+      });
+      assert.equal((await reorder([id, id])).status, 400);
+      assert.equal((await reorder([id])).status, 400);
+      assert.equal((await reorder([id, 1])).status, 204);
+      assert.equal((await request("/api/projects")).body[0].id, id);
+      await request("/api/projects/" + id, { method: "DELETE", cookie });
     });
 
     await t.test("login rotates the session and logout invalidates it", async () => {
