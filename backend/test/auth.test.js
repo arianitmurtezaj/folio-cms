@@ -135,6 +135,7 @@ test("FolioCMS: projects, sessions and authorization", async (t) => {
       for (const [method, path] of [
         ["GET", "/api/auth/me"],
         ["GET", "/api/admin/projects"],
+        ["GET", "/api/github/example/repo"],
         ["POST", "/api/auth/logout"],
         ["POST", "/api/projects"],
         ["PATCH", "/api/projects/1"],

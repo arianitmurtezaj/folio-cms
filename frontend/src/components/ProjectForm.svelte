@@ -13,6 +13,34 @@
   let demo_url = project.demo_url ?? "";
   let published = Boolean(project.published);
 
+  let importing = false;
+  let message = "";
+
+  async function importProject() {
+    const match = repository_url.trim().match(/^https:\/\/github\.com\/([\w-]+)\/([\w.-]+)\/?$/i);
+    if (!match) {
+      message = "Brug et link som https://github.com/navn/projekt";
+      return;
+    }
+    importing = true;
+    try {
+      const owner = match[1];
+      const repo = match[2].replace(/\.git$/, "");
+      const response = await fetch("/api/github/" + owner + "/" + repo);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error);
+      title ||= data.title;
+      description ||= data.description;
+      language ||= data.language;
+      demo_url ||= data.demo_url;
+      message = "Tomme felter er udfyldt, hvor det var muligt. Tjek dem før du gemmer.";
+    } catch (error) {
+      message = error.message + " Du kan stadig udfylde felterne manuelt.";
+    } finally {
+      importing = false;
+    }
+  }
+
   function submit() {
     onSave({ title, description, language, repository_url, image_url, demo_url, published });
   }
@@ -23,7 +51,13 @@
   <p class="panel-description">Kun titlen er påkrævet. Brug HTTPS til links.</p>
   <form on:submit|preventDefault={submit}>
     <label for="repository">Repository-link</label>
-    <input id="repository" type="url" bind:value={repository_url} placeholder="https://github.com/…" />
+    <input id="repository" type="url" disabled={importing} bind:value={repository_url} placeholder="https://github.com/…" />
+    {#if !project.id}
+      <button class="button secondary" type="button" disabled={busy || importing} on:click={importProject}>
+        {importing ? "Henter …" : "Importér fra GitHub"}
+      </button>
+      <p class="panel-description" role="status">{message || "Valgfrit. Indsæt et offentligt GitHub-link for at hente oplysninger."}</p>
+    {/if}
     <label for="title">Projekttitel</label>
     <input id="title" required bind:value={title} />
     <label for="description">Beskrivelse</label>
@@ -37,7 +71,7 @@
     <label class="publish"><input type="checkbox" bind:checked={published} /> Publiceret</label>
     {#if errorMessage}<p class="form-error" role="alert">{errorMessage}</p>{/if}
     <div class="actions">
-      <button class="button primary" disabled={busy}>
+      <button class="button primary" disabled={busy || importing}>
         {published ? "Gem og publicér" : "Gem kladde"}
       </button>
       <button class="button secondary" type="button" disabled={busy} on:click={onCancel}>Annuller</button>

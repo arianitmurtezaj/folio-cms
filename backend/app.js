@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import projectsRouter from "./routes/projects.js";
 import authRouter from "./routes/auth.js";
 import database from "./database.js";
+import githubRouter from "./routes/github.js";
 import requireAdmin from "./middleware/requireAdmin.js";
 
 const app = express();
@@ -66,6 +67,7 @@ app.get("/api/admin/projects", requireAdmin, (req, res) => {
   res.set("Cache-Control", "no-store");
   res.json(database.prepare("SELECT * FROM projects ORDER BY sort_order, id").all());
 });
+app.use("/api/github", githubRouter);
 app.use("/api/projects", projectsRouter);
 app.use("/api/auth", authRouter);
 
