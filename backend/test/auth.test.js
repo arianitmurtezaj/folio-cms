@@ -220,6 +220,32 @@ test("FolioCMS: projects, sessions and authorization", async (t) => {
       );
     });
 
+    await t.test("drafts stay private until published and can be edited and removed", async () => {
+      const draft = await request("/api/projects", {
+        method: "POST", cookie, body: { title: "Work in progress", language: "Python" },
+      });
+      assert.equal(draft.status, 201);
+      const path = "/api/projects/" + draft.body.id;
+      assert.equal((await request(path)).status, 404);
+      assert.equal((await request("/api/projects")).body.length, 1);
+      assert.equal((await request("/api/admin/projects", { cookie })).body.length, 2);
+
+      const invalid = await request(path, {
+        method: "PATCH", cookie, body: { demo_url: "invalid" },
+      });
+      assert.equal(invalid.status, 400);
+      const update = await request(path, {
+        method: "PATCH", cookie, body: { title: "Finished", published: true },
+      });
+      assert.equal(update.status, 200);
+      assert.equal(update.body.language, "Python");
+      assert.equal((await request(path)).body.title, "Finished");
+      await request(path, { method: "PATCH", cookie, body: { published: false } });
+      assert.equal((await request(path)).status, 404);
+      assert.equal((await request(path, { method: "DELETE", cookie })).status, 204);
+      assert.equal((await request(path, { method: "DELETE", cookie })).status, 404);
+    });
+
     await t.test("login rotates the session and logout invalidates it", async () => {
       const oldCookie = cookie;
       const login = await request("/api/auth/login", {
