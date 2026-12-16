@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "socket.io-client": "^4.8.4",
     "svelte": "^5.60.0",
     "svelte-routing": "^2.13.0"
   },

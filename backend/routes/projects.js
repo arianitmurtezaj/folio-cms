@@ -64,6 +64,7 @@ router.post("/", requireAdmin, (req, res) => {
     project.repository_url, project.demo_url, Number(project.published)
   );
 
+  if (project.published) req.app.get("io").emit("projectsChanged");
   res.status(201).json(getProject(result.lastInsertRowid));
 });
 
@@ -85,6 +86,7 @@ router.patch("/:id", requireAdmin, (req, res) => {
     project.title.trim(), project.description, project.language, project.image_url,
     project.repository_url, project.demo_url, Number(project.published), current.id
   );
+  if (current.published || project.published) req.app.get("io").emit("projectsChanged");
   res.json(getProject(current.id));
 });
 
@@ -92,6 +94,7 @@ router.delete("/:id", requireAdmin, (req, res) => {
   const project = getProject(req.params.id);
   if (!project) return res.status(404).json({ error: "Projektet findes ikke." });
   database.prepare("DELETE FROM projects WHERE id = ?").run(project.id);
+  if (project.published) req.app.get("io").emit("projectsChanged");
   res.sendStatus(204);
 });
 

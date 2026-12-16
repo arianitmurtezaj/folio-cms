@@ -1,5 +1,6 @@
 <script>
   import { onMount } from "svelte";
+  import { watchProjects } from "../socket.js";
   import { Link } from "svelte-routing";
   export let id;
   let project;
@@ -16,7 +17,7 @@
     }
   }
 
-  onMount(loadProject);
+  onMount(() => watchProjects(loadProject));
 </script>
 
 <section class="page-section project-details">

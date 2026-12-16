@@ -1,5 +1,6 @@
 <script>
   import { onMount } from "svelte";
+  import { watchProjects } from "../socket.js";
 
   import ProjectCard from "../components/ProjectCard.svelte";
 
@@ -20,7 +21,7 @@
     }
   }
 
-  onMount(loadProjects);
+  onMount(() => watchProjects(loadProjects));
 </script>
 
 <section class="page-section">

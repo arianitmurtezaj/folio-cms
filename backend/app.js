@@ -1,4 +1,6 @@
 import "dotenv/config";
+import { createServer } from "node:http";
+import { Server } from "socket.io";
 import express from "express";
 import session from "express-session";
 import { existsSync } from "node:fs";
@@ -9,6 +11,9 @@ import database from "./database.js";
 import requireAdmin from "./middleware/requireAdmin.js";
 
 const app = express();
+const server = createServer(app);
+const io = new Server(server);
+app.set("io", io);
 const PORT = Number(process.env.PORT ?? 5054);
 const sessionSecret = process.env.SESSION_SECRET;
 
@@ -94,6 +99,6 @@ app.use((error, req, res, next) => {
   res.status(500).json({ error: "Internal server error" });
 });
 
-app.listen(PORT, () => {
+server.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`);
 });

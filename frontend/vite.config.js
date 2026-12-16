@@ -5,6 +5,7 @@ export default defineConfig({
   plugins: [svelte()],
   server: {
     proxy: {
+      "/socket.io": { target: "http://localhost:5054", ws: true },
       "/api": "http://localhost:5054",
     },
   },
